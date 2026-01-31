@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GreenVision - Urban Environmental Risk Monitor</title>
+    
+    <!-- External Libraries (CDN) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <style>
+        /* ==================== GLOBAL STYLES ==================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-green: #2ecc71;
+            --dark-green: #27ae60;
+            --light-green: #a8e6cf;
+            --accent-blue: #3498db;
+            --warning-orange: #f39c12;
+            --danger-red: #e74c3c;
+            --neutral-gray: #ecf0f1;
+            --dark-gray: #34495e;
+            --text-primary: #2c3e50;
+            --text-secondary: #7f8c8d;
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.1);
+            --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.12);
+            --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.15);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
+            background: linear-gradient(135deg, #e8f5e9 0%, #f1f8f4 100%);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        /* ==================== HEADER ==================== */
+        .header {
+            background: white;
+            padding: 20px 40px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            font-size: 32px;
+        }
+
+        .logo h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary-green);
+        }
+
+        .nav {
+            display: flex;
+            gap: 12px;
+        }
+
+        .nav-btn {
+            background: none;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text-secondary);
+            transition: 0.2s;
+        }
+
+        .nav-btn:hover {
+            background: var(--neutral-gray);
+            color: var(--text-primary);
+        }
+
+        .nav-btn.active {
+            background: var(--primary-green);
+            color: white;
+        }
+
+        /* ==================== DASHBOARD LAYOUT ==================== */
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 320px 1fr 380px;
+            gap: 20px;
+            padding: 32px;
+            max-width: 1920px;
+            margin: 0 auto;
+            min-height: calc(100vh - 80px);
+        }
+
+        /* ==================== UPLOAD PANEL ==================== */
+        .upload-panel {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: var(--shadow-md);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            height: fit-content;
+        }
+
+        .panel-header h2 {
+            font-size: 20px;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .upload-zone {
+            border: 2px dashed var(--primary-green);
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+            background: #f8fffe;
+        }
+
+        .upload-zone:hover {
+            background: var(--light-green);
+            border-color: var(--dark-green);
+        }
+
+        .upload-zone.dragover {
+            background: var(--light-green);
+            border-color: var(--dark-green);
+            transform: scale(1.02);
+        }
+
+        .upload-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .upload-icon {
+            width: 64px;
+            height: 64px;
+            color: var(--primary-green);
+            opacity: 0.6;
+        }
+
+        .upload-placeholder p {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .upload-hint {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .image-preview {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .image-preview img {
+            width: 100%;
+            display: block;
+        }
+
+        .remove-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(231, 76, 60, 0.9);
+            color: white;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            transition: 0.2s;
+        }
+
+        .remove-btn:hover {
+            background: var(--danger-red);
+            transform: scale(1.1);
+        }
+
+        /* ==================== ANALYSIS OPTIONS ==================== */
+        .analysis-options {
+            background: var(--neutral-gray);
+            padding: 16px;
+            border-radius: 12px;
+        }
+
+        .analysis-options h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+            border-radius: 8px;
+        }
+
+        .checkbox-label:hover {
+            background: rgba(255, 255, 255, 0.6);
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--primary-green);
+        }
+
+        .checkbox-label span {
+            font-size: 14px;
+        }
+
+        /* ==================== BUTTONS ==================== */
+        .analyze-btn {
+            background: linear-gradient(135deg, var(--primary-green) 0%, var(--dark-green) 100%);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .analyze-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .analyze-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-loader {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .location-input {
+            margin-top: 20px;
+        }
+
+        .location-input label {
+            font-size: 14px;
+            font-weight: 500;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .location-input input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        /* ==================== RESULTS PANEL ==================== */
+        .results-panel {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .empty-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+
+        .empty-state h2 {
+            font-size: 28px;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+        }
+
+        .empty-state p {
+            color: var(--text-secondary);
+            font-size: 16px;
+            margin-bottom: 40px;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .feature-card {
+            background: var(--neutral-gray);
+            padding: 24px;
+            border-radius: 12px;
+            transition: 0.3s;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .feature-icon {
+            font-size: 48px;
+            display: block;
+            margin-bottom: 12px;
+        }
+
+        .feature-card p {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        /* ==================== TABS ==================== */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--neutral-gray);
+        }
+
+        .tab {
+            background: none;
+            border: none;
+            padding: 12px 20px;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text-secondary);
+            transition: 0.2s;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+        }
+
+        .tab:hover {
+            color: var(--text-primary);
+        }
+
+        .tab.active {
+            color: var(--primary-green);
+            border-bottom-color: var(--primary-green);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .image-container {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .image-container img {
+            width: 100%;
+            display: block;
+        }
+
+        .image-overlay {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .overlay-btn {
+            background: rgba(255, 255, 255, 0.95);
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: 0.2s;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .overlay-btn:hover {
+            background: white;
+            transform: translateY(-2px);
+        }
+
+        .detection-labels {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .detection-badge {
+            background: var(--neutral-gray);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #leafletMap {
+            height: 500px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        /* ==================== METRICS PANEL ==================== */
+        .metrics-panel {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: var(--shadow-md);
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            height: fit-content;
+        }
+
+        .risk-score-card {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+            border-radius: 12px;
+        }
+
+        .risk-score-card h3 {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        .risk-score-display {
+            position: relative;
+        }
+
+        .score-circle {
+            position: relative;
+            display: inline-block;
+        }
+
+        .score-value {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 36px;
+            font-weight: 700;
+        }
+
+        #scoreNumber {
+            color: var(--text-primary);
+        }
+
+        .score-total {
+            font-size: 18px;
+            color: var(--text-secondary);
+        }
+
+        .risk-level {
+            margin-top: 16px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        /* ==================== METRIC CARDS ==================== */
+        .metrics-grid {
+            display: grid;
+            gap: 16px;
+        }
+
+        .metric-card {
+            background: var(--neutral-gray);
+            padding: 16px;
+            border-radius: 12px;
+            display: flex;
+            gap: 12px;
+        }
+
+        .metric-icon {
+            font-size: 32px;
+        }
+
+        .metric-content {
+            flex: 1;
+        }
+
+        .metric-label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+
+        .metric-value {
+            display: block;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 4px 0;
+        }
+
+        .metric-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .metric-fill {
+            height: 100%;
+            background: var(--danger-red);
+            transition: width 0.6s ease;
+        }
+
+        .metric-fill.green {
+            background: var(--primary-green);
+        }
+
+        .metric-fill.blue {
+            background: var(--accent-blue);
+        }
+
+        .metric-fill.orange {
+            background: var(--warning-orange);
+        }
+
+        /* ==================== CHART ==================== */
+        .chart-container {
+            background: var(--neutral-gray);
+            padding: 20px;
+            border-radius: 12px;
+        }
+
+        .chart-container h3 {
+            font-size: 16px;
+            margin-bottom: 16px;
+            color: var(--text-primary);
+        }
+
+        /* ==================== ACTION BUTTONS ==================== */
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .action-btn {
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .action-btn.primary {
+            background: var(--primary-green);
+            color: white;
+        }
+
+        .action-btn.primary:hover:not(:disabled) {
+            background: var(--dark-green);
+            transform: translateY(-2px);
+        }
+
+        .action-btn.secondary {
+            background: var(--neutral-gray);
+            color: var(--text-primary);
+        }
+
+        .action-btn.secondary:hover {
+            background: #d5d9dc;
+        }
+
+        .action-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* ==================== RECOMMENDATIONS ==================== */
+        .recommendations {
+            background: #fff8e1;
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 4px solid var(--warning-orange);
+        }
+
+        .recommendations h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+        }
+
+        #recommendationsList {
+            list-style: none;
+        }
+
+        #recommendationsList li {
+            padding: 8px 0;
+            padding-left: 24px;
+            position: relative;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        #recommendationsList li:before {
+            content: "→";
+            position: absolute;
+            left: 0;
+            color: var(--warning-orange);
+            font-weight: bold;
+        }
+
+        /* ==================== RESPONSIVE ==================== */
+        @media (max-width: 1400px) {
+            .dashboard-container {
+                grid-template-columns: 280px 1fr 340px;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .features-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 16px;
+            }
+            
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ==================== HEADER ==================== -->
+    <header class="header">
+        <div class="logo">
+            <span class="logo-icon">🌿</span>
+            <h1>GreenVision</h1>
+        </div>
+        <nav class="nav">
+            <button class="nav-btn active" data-section="dashboard">Dashboard</button>
+            <button class="nav-btn" data-section="compare">Compare Images</button>
+            <button class="nav-btn" data-section="about">About</button>
+        </nav>
+    </header>
+
+    <!-- ==================== MAIN DASHBOARD ==================== -->
+    <main class="dashboard-container">
+        
+        <!-- LEFT PANEL: Upload & Controls -->
+        <aside class="upload-panel">
+            <div class="panel-header">
+                <h2>🔍 Analyze Environment</h2>
+            </div>
+            
+            <div class="upload-zone" id="uploadZone">
+                <div class="upload-placeholder">
+                    <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <p>Drop image here or click to upload</p>
+                    <span class="upload-hint">Supports: JPG, PNG (Max 10MB)</span>
+                </div>
+                <input type="file" id="imageInput" accept="image/*" hidden>
+            </div>
+
+            <div class="image-preview" id="imagePreview" style="display: none;">
+                <img id="previewImg" src="" alt="Preview">
+                <button class="remove-btn" id="removeBtn">✕</button>
+            </div>
+
+            <div class="analysis-options">
+                <h3>Detection Modules</h3>
+                <label class="checkbox-label">
+                    <input type="checkbox" checked data-module="waste">
+                    <span>🗑️ Illegal Waste Dumping</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" checked data-module="green">
+                    <span>🌳 Green Cover Analysis</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" checked data-module="water">
+                    <span>💧 Water Stagnation</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" checked data-module="heat">
+                    <span>🌡️ Heat Risk Zones</span>
+                </label>
+            </div>
+
+            <button class="analyze-btn" id="analyzeBtn" disabled>
+                <span class="btn-text">Analyze Environmental Risks</span>
+            </button>
+
+            <div class="location-input">
+                <label>📍 Location (Optional)</label>
+                <input type="text" placeholder="e.g., Bangalore, India" id="locationInput">
+            </div>
+        </aside>
+
+        <!-- CENTER PANEL: Results -->
+        <section class="results-panel">
+            
+            <div class="empty-state" id="emptyState">
+                <div class="empty-icon">🌍</div>
+                <h2>Welcome to GreenVision</h2>
+                <p>Upload an urban image to detect environmental risks and sustainability issues</p>
+                <div class="features-grid">
+                    <div class="feature-card">
+                        <span class="feature-icon">🗑️</span>
+                        <p>Waste Detection</p>
+                    </div>
+                    <div class="feature-card">
+                        <span class="feature-icon">🌳</span>
+                        <p>Green Cover</p>
+                    </div>
+                    <div class="feature-card">
+                        <span class="feature-icon">💧</span>
+                        <p>Water Analysis</p>
+                    </div>
+                    <div class="feature-card">
+                        <span class="feature-icon">🌡️</span>
+                        <p>Heat Risk</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="results-display" id="resultsDisplay" style="display: none;">
+                
+                <div class="tabs">
+                    <button class="tab active" data-tab="annotated">Annotated Image</button>
+                    <button class="tab" data-tab="map">Location Map</button>
+                    <button class="tab" data-tab="heatmap">Risk Heatmap</button>
+                </div>
+
+                <div class="tab-content active" id="annotatedTab">
+                    <div class="image-container">
+                        <img id="annotatedImage" src="" alt="Annotated Result">
+                        <div class="image-overlay">
+                            <button class="overlay-btn" onclick="downloadImage()">💾 Download</button>
+                            <button class="overlay-btn" onclick="zoomImage()">🔍 Zoom</button>
+                        </div>
+                    </div>
+                    <div class="detection-labels" id="detectionLabels"></div>
+                </div>
+
+                <div class="tab-content" id="mapTab">
+                    <div id="leafletMap"></div>
+                </div>
+
+                <div class="tab-content" id="heatmapTab">
+                    <canvas id="heatmapCanvas"></canvas>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- RIGHT PANEL: Metrics -->
+        <aside class="metrics-panel">
+            
+            <div class="risk-score-card">
+                <h3>Overall Sustainability Risk</h3>
+                <div class="risk-score-display">
+                    <div class="score-circle">
+                        <svg width="160" height="160">
+                            <circle cx="80" cy="80" r="70" stroke="#e0e0e0" stroke-width="12" fill="none"></circle>
+                            <circle id="scoreProgress" cx="80" cy="80" r="70" stroke="#4CAF50" stroke-width="12" fill="none" 
+                                    stroke-dasharray="440" stroke-dashoffset="440" transform="rotate(-90 80 80)"></circle>
+                        </svg>
+                        <div class="score-value">
+                            <span id="scoreNumber">--</span>
+                            <span class="score-total">/100</span>
+                        </div>
+                    </div>
+                    <p class="risk-level" id="riskLevel">Awaiting Analysis</p>
+                </div>
+            </div>
+
+            <div class="metrics-grid">
+                
+                <div class="metric-card">
+                    <div class="metric-icon">🗑️</div>
+                    <div class="metric-content">
+                        <span class="metric-label">Waste Detected</span>
+                        <span class="metric-value" id="wasteCount">--</span>
+                        <div class="metric-bar">
+                            <div class="metric-fill" id="wasteFill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-icon">🌳</div>
+                    <div class="metric-content">
+                        <span class="metric-label">Green Cover</span>
+                        <span class="metric-value" id="greenPercent">--</span>
+                        <div class="metric-bar">
+                            <div class="metric-fill green" id="greenFill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-icon">💧</div>
+                    <div class="metric-content">
+                        <span class="metric-label">Water Risk</span>
+                        <span class="metric-value" id="waterRisk">--</span>
+                        <div class="metric-bar">
+                            <div class="metric-fill blue" id="waterFill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-icon">🌡️</div>
+                    <div class="metric-content">
+                        <span class="metric-label">Heat Risk</span>
+                        <span class="metric-value" id="heatRisk">--</span>
+                        <div class="metric-bar">
+                            <div class="metric-fill orange" id="heatFill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="chart-container">
+                <h3>Risk Breakdown</h3>
+                <canvas id="riskChart"></canvas>
+            </div>
+
+            <div class="action-buttons">
+                <button class="action-btn primary" id="downloadReportBtn" disabled>
+                    📄 Download PDF Report
+                </button>
+                <button class="action-btn secondary" onclick="shareResults()">
+                    🔗 Share Results
+                </button>
+                <button class="action-btn secondary" onclick="resetAnalysis()">
+                    🔄 New Analysis
+                </button>
+            </div>
+
+            <div class="recommendations" id="recommendations" style="display: none;">
+                <h3>🎯 Recommendations</h3>
+                <ul id="recommendationsList"></ul>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <script>
+        // ==================== GLOBAL STATE ====================
+        let uploadedImage = null;
+        let currentResults = null;
+        let riskChart = null;
+        let leafletMapInstance = null;
+
+        // ==================== CONFIGURATION ====================
+        const API_BASE_URL = 'http://localhost:8000/api';  // Change this when backend is ready
+
+        // ==================== IMAGE UPLOAD HANDLING ====================
+        const uploadZone = document.getElementById('uploadZone');
+        const imageInput = document.getElementById('imageInput');
+        const imagePreview = document.getElementById('imagePreview');
+        const previewImg = document.getElementById('previewImg');
+        const removeBtn = document.getElementById('removeBtn');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+
+        // Click to upload
+        uploadZone.addEventListener('click', () => imageInput.click());
+
+        // Drag and drop
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleImageUpload(file);
+            }
+        });
+
+        // File input change
+        imageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                handleImageUpload(file);
+            }
+        });
+
+        // Remove image
+        removeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            uploadedImage = null;
+            imageInput.value = '';
+            uploadZone.style.display = 'block';
+            imagePreview.style.display = 'none';
+            analyzeBtn.disabled = true;
+        });
+
+        function handleImageUpload(file) {
+            // Validate file size (10MB max)
+            if (file.size > 10 * 1024 * 1024) {
+                alert('File size must be less than 10MB');
+                return;
+            }
+
+            uploadedImage = file;
+            
+            // Preview image
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImg.src = e.target.result;
+                uploadZone.style.display = 'none';
+                imagePreview.style.display = 'block';
+                analyzeBtn.disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ==================== ANALYSIS ====================
+        analyzeBtn.addEventListener('click', async () => {
+            if (!uploadedImage) return;
+
+            // Show loading state
+            const btnText = analyzeBtn.querySelector('.btn-text');
+            btnText.innerHTML = '<span class="btn-loader"><div class="spinner"></div> Analyzing...</span>';
+            analyzeBtn.disabled = true;
+
+            // Get selected modules
+            const modules = Array.from(document.querySelectorAll('[data-module]:checked'))
+                .map(cb => cb.dataset.module);
+
+            // Prepare form data
+            const formData = new FormData();
+            formData.append('image', uploadedImage);
+            formData.append('modules', JSON.stringify(modules));
+            formData.append('location', document.getElementById('locationInput').value);
+
+            try {
+                // Call API (placeholder for now)
+                const response = await analyzeImage(formData);
+                
+                // Display results
+                displayResults(response);
+                
+            } catch (error) {
+                console.error('Analysis failed:', error);
+                alert('Analysis failed. Please try again.');
+            } finally {
+                btnText.innerHTML = 'Analyze Environmental Risks';
+                analyzeBtn.disabled = false;
+            }
+        });
+
+        // ==================== API CALLS (Placeholder) ====================
+        async function analyzeImage(formData) {
+            // TODO: Replace with actual API call when backend is ready
+            // For now, simulate API response
+            
+            await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate delay
+            
+            // Mock response
+            return {
+                overall_risk_score: 72,
+                risk_level: 'High',
+                waste_detection: {
+                    count: 12,
+                    severity: 'High',
+                    locations: []
+                },
+                green_cover: {
+                    percentage: 23,
+                    severity: 'Low'
+                },
+                water_stagnation: {
+                    risk: 'Medium',
+                    areas_detected: 3
+                },
+                heat_risk: {
+                    level: 'High',
+                    score: 78
+                },
+                annotated_image_url: previewImg.src, // Use uploaded image for now
+                recommendations: [
+                    'Immediate waste clearance required in detected zones',
+                    'Increase green cover by 15% to reduce heat stress',
+                    'Address water stagnation points to prevent mosquito breeding',
+                    'Consider tree plantation in concrete-heavy areas'
+                ]
+            };
+        }
+
+        // ==================== DISPLAY RESULTS ====================
+        function displayResults(data) {
+            currentResults = data;
+
+            // Hide empty state, show results
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('resultsDisplay').style.display = 'block';
+
+            // Update annotated image
+            document.getElementById('annotatedImage').src = data.annotated_image_url;
+
+            // Update overall risk score
+            updateRiskScore(data.overall_risk_score, data.risk_level);
+
+            // Update individual metrics
+            updateMetrics(data);
+
+            // Update chart
+            updateChart(data);
+
+            // Show recommendations
+            showRecommendations(data.recommendations);
+
+            // Initialize map
+            initializeMap(data);
+
+            // Enable download button
+            document.getElementById('downloadReportBtn').disabled = false;
+        }
+
+        function updateRiskScore(score, level) {
+            const scoreNumber = document.getElementById('scoreNumber');
+            const scoreProgress = document.getElementById('scoreProgress');
+            const riskLevel = document.getElementById('riskLevel');
+
+            scoreNumber.textContent = score;
+            riskLevel.textContent = level;
+
+            // Animate progress circle
+            const circumference = 2 * Math.PI * 70;
+            const offset = circumference - (score / 100) * circumference;
+            scoreProgress.style.strokeDashoffset = offset;
+
+            // Change color based on risk
+            const color = score > 70 ? '#e74c3c' : score > 40 ? '#f39c12' : '#2ecc71';
+            scoreProgress.style.stroke = color;
+        }
+
+        function updateMetrics(data) {
+            // Waste
+            document.getElementById('wasteCount').textContent = data.waste_detection.count + ' objects';
+            document.getElementById('wasteFill').style.width = Math.min(data.waste_detection.count * 8, 100) + '%';
+
+            // Green Cover
+            document.getElementById('greenPercent').textContent = data.green_cover.percentage + '%';
+            document.getElementById('greenFill').style.width = data.green_cover.percentage + '%';
+
+            // Water
+            document.getElementById('waterRisk').textContent = data.water_stagnation.risk;
+            const waterPercentage = data.water_stagnation.risk === 'High' ? 80 : 
+                                   data.water_stagnation.risk === 'Medium' ? 50 : 20;
+            document.getElementById('waterFill').style.width = waterPercentage + '%';
+
+            // Heat
+            document.getElementById('heatRisk').textContent = data.heat_risk.level;
+            document.getElementById('heatFill').style.width = data.heat_risk.score + '%';
+        }
+
+        function updateChart(data) {
+            const ctx = document.getElementById('riskChart').getContext('2d');
+
+            if (riskChart) {
+                riskChart.destroy();
+            }
+
+            riskChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Waste', 'Green Cover Loss', 'Water Risk', 'Heat Risk'],
+                    datasets: [{
+                        label: 'Risk Score',
+                        data: [
+                            Math.min(data.waste_detection.count * 8, 100),
+                            100 - data.green_cover.percentage,
+                            data.water_stagnation.risk === 'High' ? 80 : 
+                            data.water_stagnation.risk === 'Medium' ? 50 : 20,
+                            data.heat_risk.score
+                        ],
+                        backgroundColor: [
+                            '#e74c3c',
+                            '#27ae60',
+                            '#3498db',
+                            '#f39c12'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        function showRecommendations(recommendations) {
+            const recommendationsDiv = document.getElementById('recommendations');
+            const list = document.getElementById('recommendationsList');
+
+            list.innerHTML = '';
+            recommendations.forEach(rec => {
+                const li = document.createElement('li');
+                li.textContent = rec;
+                list.appendChild(li);
+            });
+
+            recommendationsDiv.style.display = 'block';
+        }
+
+        function initializeMap(data) {
+            if (!leafletMapInstance) {
+                leafletMapInstance = L.map('leafletMap').setView([12.9716, 77.5946], 13); // Default: Bangalore
+
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(leafletMapInstance);
+
+                // Add marker
+                L.marker([12.9716, 77.5946]).addTo(leafletMapInstance)
+                    .bindPopup('Analysis Location')
+                    .openPopup();
+            }
+        }
+
+        // ==================== TAB SWITCHING ====================
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                const targetTab = tab.dataset.tab;
+
+                // Update active tab
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+
+                // Update active content
+                document.querySelectorAll('.tab-content').forEach(content => {
+                    content.classList.remove('active');
+                });
+                document.getElementById(targetTab + 'Tab').classList.add('active');
+
+                // Refresh map if switching to map tab
+                if (targetTab === 'map' && leafletMapInstance) {
+                    setTimeout(() => leafletMapInstance.invalidateSize(), 100);
+                }
+            });
+        });
+
+        // ==================== UTILITY FUNCTIONS ====================
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.href = document.getElementById('annotatedImage').src;
+            link.download = 'greenvision_annotated.jpg';
+            link.click();
+        }
+
+        function zoomImage() {
+            const img = document.getElementById('annotatedImage');
+            window.open(img.src, '_blank');
+        }
+
+        function shareResults() {
+            if (navigator.share && currentResults) {
+                navigator.share({
+                    title: 'GreenVision Analysis Results',
+                    text: `Environmental Risk Score: ${currentResults.overall_risk_score}/100 (${currentResults.risk_level})`,
+                    url: window.location.href
+                });
+            } else {
+                alert('Share feature not supported on this browser');
+            }
+        }
+
+        function resetAnalysis() {
+            uploadedImage = null;
+            currentResults = null;
+            imageInput.value = '';
+            uploadZone.style.display = 'block';
+            imagePreview.style.display = 'none';
+            document.getElementById('emptyState').style.display = 'block';
+            document.getElementById('resultsDisplay').style.display = 'none';
+            document.getElementById('recommendations').style.display = 'none';
+            analyzeBtn.disabled = true;
+            document.getElementById('downloadReportBtn').disabled = true;
+        }
+
+        // ==================== PDF DOWNLOAD ====================
+        document.getElementById('downloadReportBtn').addEventListener('click', async () => {
+            if (!currentResults) return;
+
+            // TODO: Call backend API to generate PDF
+            alert('PDF generation will be implemented with backend integration');
+        });
+    </script>
+</body>
+</html>
